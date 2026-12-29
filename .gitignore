@@ -1,0 +1,21 @@
+.DS_Store
+
+# Local build products and caches
+.build/
+DerivedData/
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+
+# Headless vault-harness outputs
+tools/vault-harness/vaulttest
+tools/vault-harness/compile.log
+
+# Personal notes for coding assistants
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/

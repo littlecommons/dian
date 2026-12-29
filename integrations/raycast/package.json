@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dian",
+  "title": "Dian",
+  "description": "Quick Catch and see Today or the coming week in dian.",
+  "icon": "dian.png",
+  "author": "may-blackberryn",
+  "categories": ["Productivity"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "quick-catch",
+      "title": "Quick Catch",
+      "description": "Catch a task, event, note, or voice recording",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "See everything relevant today",
+      "mode": "view"
+    },
+    {
+      "name": "week",
+      "title": "Coming Week",
+      "description": "See upcoming deadlines and events",
+      "mode": "view"
+    },
+    {
+      "name": "search",
+      "title": "Search Dian",
+      "description": "Search note names and contents, tasks, events, and projects",
+      "mode": "view"
+    },
+    {
+      "name": "open-today",
+      "title": "Open Today in Dian",
+      "description": "Jump straight to Today in dian",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-week",
+      "title": "Open This Week in Dian",
+      "description": "Jump straight to this week in dian",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "1.104.5"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.0.4",
+    "@types/node": "22.15.3",
+    "@types/react": "19.1.2",
+    "eslint": "9.25.1",
+    "prettier": "3.5.3",
+    "typescript": "5.8.3"
+  }
+}

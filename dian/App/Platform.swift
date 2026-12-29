@@ -1,0 +1,187 @@
+//
+//  Platform.swift
+//  dian
+//
+//  Cross-platform (iOS + macOS) shims so the rest of the codebase can stay
+//  platform-agnostic. Anything that only exists in UIKit/AppKit lives here.
+//
+
+import SwiftUI
+
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+// Colour helpers (`Color(hex:)`, `Color(light:dark:)`) live in
+// ThemeTokens.swift, which the widget extension compiles too.
+
+// MARK: - Haptics (no-op where unavailable)
+
+enum Haptics {
+    static func tap() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+    static func soft() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        #endif
+    }
+    static func success() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
+}
+
+// MARK: - Image from raw Data on any platform
+
+extension Image {
+    /// Build an Image from encoded image data, or nil if it can't be decoded.
+    static func fromData(_ data: Data) -> Image? {
+        #if canImport(UIKit)
+        guard let img = UIImage(data: data) else { return nil }
+        return Image(uiImage: img)
+        #elseif canImport(AppKit)
+        guard let img = NSImage(data: data) else { return nil }
+        return Image(nsImage: img)
+        #else
+        return nil
+        #endif
+    }
+}
+
+// MARK: - Toolbar placements that differ by platform
+
+extension ToolbarItemPlacement {
+    static var dianLeading: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+    static var dianTrailing: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+// MARK: - Pasteboard
+
+enum Pasteboard {
+    /// Put plain text on the system clipboard.
+    static func copy(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+    }
+}
+
+// MARK: - Keyboard
+
+enum Keyboard {
+    /// Resign whatever is focused. Works from anywhere, so a single Done
+    /// button can serve every field on a screen.
+    static func dismiss() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                        to: nil, from: nil, for: nil)
+        #endif
+    }
+}
+
+// MARK: - View helpers with platform-specific behaviour
+
+extension View {
+    /// A Done button above the keyboard.
+    ///
+    /// Multi-line fields swallow Return — it inserts a newline rather than
+    /// submitting — so without this there's no way out of a description, a
+    /// prelude, or a reflection once you're in it. Apply once per screen or
+    /// sheet; it covers every field underneath.
+    @ViewBuilder func keyboardDone() -> some View {
+        #if os(iOS)
+        self.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button {
+                    Haptics.tap()
+                    Keyboard.dismiss()
+                } label: {
+                    Text("done").fontWeight(.semibold)
+                }
+                .tint(Theme.accent)
+            }
+        }
+        #else
+        self
+        #endif
+    }
+
+    /// A number pad where there is one. Used by the passcode fields — a code is
+    /// digits, and the full keyboard only invites something that isn't.
+    @ViewBuilder func numericKeyboard() -> some View {
+        #if os(iOS)
+        self.keyboardType(.numberPad)
+        #else
+        self
+        #endif
+    }
+
+    /// Exact durations are typed as minutes. Keep the full desktop field and
+    /// use the numeric keyboard where a software keyboard is present.
+    @ViewBuilder func durationKeyboard() -> some View {
+        #if os(iOS)
+        self.keyboardType(.numberPad)
+        #else
+        self
+        #endif
+    }
+
+    /// Inline navigation title on iOS; a no-op on macOS (which has no such modifier).
+    /// Pass `false` for a tab root that wants the large title.
+    @ViewBuilder func dianInlineTitle(_ inline: Bool = true) -> some View {
+        #if os(iOS)
+        self.navigationBarTitleDisplayMode(inline ? .inline : .large)
+        #else
+        self
+        #endif
+    }
+
+    /// Search lives in the navigation-bar drawer on iPhone and the window
+    /// toolbar on Mac. The drawer placement is explicitly unavailable on macOS.
+    @ViewBuilder func dianSearchable(text: Binding<String>, prompt: String) -> some View {
+        #if os(iOS)
+        self.searchable(text: text,
+                        placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: Text(prompt))
+        #else
+        self.searchable(text: text, placement: .toolbar, prompt: Text(prompt))
+        #endif
+    }
+
+    /// iPhone naturally gives sheets a useful full-screen canvas. macOS does
+    /// not: without an explicit presentation size, content-heavy editors often
+    /// open as narrow phone-shaped panels.
+    @ViewBuilder func dianMacSheetFrame(minWidth: CGFloat = 600,
+                                        idealWidth: CGFloat = 720,
+                                        minHeight: CGFloat = 540,
+                                        idealHeight: CGFloat = 680) -> some View {
+        #if os(macOS)
+        self.frame(minWidth: minWidth, idealWidth: idealWidth,
+                   minHeight: minHeight, idealHeight: idealHeight)
+        #else
+        self
+        #endif
+    }
+}
