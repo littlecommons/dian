@@ -61,6 +61,31 @@ enum PromptSchedule {
         UserDefaults.standard.removeObject(forKey: seenKey)
     }
 
+    /// The rituals' day runs from 4 am to 4 am, local time. Up late, you're
+    /// still in the day you're living: the next one isn't opened yet, and this
+    /// one can still be closed. Only the rituals wait. Pages, due dates, habits
+    /// and widgets keep the calendar's midnight.
+    static let dayStartHour = 4
+
+    /// Before 4 am, the day before.
+    static func ritualDay(for date: Date) -> Date {
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: date)
+        guard isSmallHours(date) else { return day }
+        return cal.date(byAdding: .day, value: -1, to: day) ?? day
+    }
+
+    /// When the rituals' day next turns, for an app that's already open.
+    static func nextDayStart(after date: Date) -> Date? {
+        Calendar.current.nextDate(after: date,
+                                  matching: DateComponents(hour: dayStartHour, minute: 0, second: 0),
+                                  matchingPolicy: .nextTime)
+    }
+
+    private static func isSmallHours(_ date: Date) -> Bool {
+        Calendar.current.component(.hour, from: date) < dayStartHour
+    }
+
     /// Everything owed right now, in the order it should be faced.
     ///
     /// A month's opening isn't tied to the 1st — it's tied to the month. If you
@@ -72,23 +97,26 @@ enum PromptSchedule {
     /// Order is close-then-open: finish what ended before starting what's
     /// current, widest scope first. So a first launch in August reads "close
     /// July → open August → open this week → open today".
+    ///
+    /// Nothing opens before 4 am, not even a month or week you missed.
     static func due(on date: Date,
                     settings: VaultSettings,
                     seenIDs: Set<String> = []) -> [JournalPrompt] {
+        let day = ritualDay(for: date)
         var prompts: [JournalPrompt] = []
 
         if settings.reviewEnabled {
             // A reflection written months late isn't a reflection, so closings
             // for finished periods are offered within a grace window and then
             // let go. The page stays writable by hand either way.
-            if let month = pendingClosing(.month, on: date, graceDays: 7,
+            if let month = pendingClosing(.month, on: day, graceDays: 7,
                                           seenIDs: seenIDs) { prompts.append(month) }
-            if let week = pendingClosing(.week, on: date, graceDays: 3,
+            if let week = pendingClosing(.week, on: day, graceDays: 3,
                                          seenIDs: seenIDs) { prompts.append(week) }
         }
 
-        if settings.openingEnabled {
-            for ref in [PageRef.month(date), PageRef.week(date), PageRef.day(date)] {
+        if settings.openingEnabled, !isSmallHours(date) {
+            for ref in [PageRef.month(day), PageRef.week(day), PageRef.day(day)] {
                 let candidate = JournalPrompt(phase: .opening, ref: ref)
                 if !seenIDs.contains(candidate.id) { prompts.append(candidate) }
             }
@@ -96,7 +124,7 @@ enum PromptSchedule {
 
         // Today's own closing waits for the hour you asked for.
         if settings.reviewEnabled, isPastReviewHour(date, settings: settings) {
-            let candidate = JournalPrompt(phase: .closing, ref: .day(date))
+            let candidate = JournalPrompt(phase: .closing, ref: .day(day))
             if !seenIDs.contains(candidate.id) { prompts.append(candidate) }
         }
 
@@ -134,12 +162,18 @@ enum PromptSchedule {
         return nil
     }
 
+    /// Hours before 4 am belong to the night after: Monday at 1 am closes
+    /// Monday, once Monday has happened.
     private static func isPastReviewHour(_ date: Date, settings: VaultSettings) -> Bool {
-        let weekday = Calendar.current.component(.weekday, from: date) - 1
+        let cal = Calendar.current
+        let weekday = cal.component(.weekday, from: ritualDay(for: date)) - 1
         let scheduled = settings.reviewMinuteByWeekday[safe: weekday] ?? -1
         guard scheduled >= 0 else { return false }
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return (comps.hour ?? 0) * 60 + (comps.minute ?? 0) >= scheduled
+        let comps = cal.dateComponents([.hour, .minute], from: date)
+        func sinceDayStart(_ minute: Int) -> Int {
+            minute < dayStartHour * 60 ? minute + 1440 : minute
+        }
+        return sinceDayStart((comps.hour ?? 0) * 60 + (comps.minute ?? 0)) >= sinceDayStart(scheduled)
     }
 
     // MARK: Boundaries

@@ -12,6 +12,7 @@
 //
 
 import SwiftUI
+import Combine
 import Observation
 
 // MARK: - Tabs
@@ -587,7 +588,7 @@ struct RootView: View {
                 // couldn't read the file before the first unlock.
                 WidgetBridge.shared.refreshOnActivation()
                 #endif
-                // Coming back after midnight without a relaunch still opens the day.
+                // Coming back on a new day without a relaunch still opens it.
                 if phase == .journal { checkPrompts() }
             case .inactive, .background:
                 localBackups.deactivate()
@@ -649,6 +650,7 @@ struct RootView: View {
             guard phase == .journal, syncIsReadyForPrompts else { return }
             checkPrompts()
         }
+        .modifier(RitualDayTurn { if phase == .journal { checkPrompts() } })
         .task {
             guard phase == .deciding else { return }
             try? await Task.sleep(for: intentGrace)
@@ -915,6 +917,29 @@ struct RootView: View {
         case .starting, .syncing: return false
         case .upToDate, .waiting, .notSignedIn, .updateRequired, .failed: return true
         }
+    }
+}
+
+/// Asks for the rituals at 4 am in an app that's already open. The wait is
+/// worked out again when the clock or the time zone changes.
+private struct RitualDayTurn: ViewModifier {
+    let onTurn: () -> Void
+    @State private var clockChanges = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
+                .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
+                .receive(on: DispatchQueue.main)) { _ in clockChanges += 1 }
+            .task(id: clockChanges) {
+                // The change itself may have crossed 4 am.
+                if clockChanges > 0 { onTurn() }
+                while let next = PromptSchedule.nextDayStart(after: Date()) {
+                    do { try await Task.sleep(for: .seconds(max(next.timeIntervalSinceNow, 0) + 1)) }
+                    catch { return }
+                    onTurn()
+                }
+            }
     }
 }
 

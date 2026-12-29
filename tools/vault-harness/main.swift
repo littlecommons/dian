@@ -2225,7 +2225,7 @@ func testPromptSchedule() {
     var settings = VaultSettings()
     settings.openingEnabled = true
     settings.reviewEnabled = true
-    settings.reviewMinuteByWeekday = Array(repeating: 0, count: 7)   // always past the hour
+    settings.reviewMinuteByWeekday = Array(repeating: 4 * 60, count: 7)   // always past the hour
     var seenIDs: Set<String> = []
 
     func ids(_ date: Date) -> [String] {
@@ -2233,7 +2233,7 @@ func testPromptSchedule() {
     }
 
     // Mid-month, mid-week: the month and week openings are still owed.
-    let midMonth: Date = DateKey.date(fromDay: "2026-08-12") ?? Date()
+    let midMonth: Date = DateKey.date(fromDay: "2026-08-12")?.addingTimeInterval(12 * 3600) ?? Date()
     let owed = ids(midMonth)
     check(owed.contains("opening-month/2026-08"),
           "a month's opening is owed mid-month, not only on the 1st",
@@ -2257,7 +2257,7 @@ func testPromptSchedule() {
 
     // A day's opening belongs to that day only.
     seenIDs = []
-    let laterDay: Date = DateKey.date(fromDay: "2026-08-13") ?? Date()
+    let laterDay: Date = DateKey.date(fromDay: "2026-08-13")?.addingTimeInterval(12 * 3600) ?? Date()
     let laterOwed = ids(laterDay)
     check(laterOwed.contains("opening-day/2026-08-13"), "the new day is owed")
     check(!laterOwed.contains("opening-day/2026-08-12"),
@@ -2265,13 +2265,13 @@ func testPromptSchedule() {
 
     // A month's closing is owed on its last day.
     seenIDs = []
-    let lastOfAugust: Date = DateKey.date(fromDay: "2026-08-31") ?? Date()
+    let lastOfAugust: Date = DateKey.date(fromDay: "2026-08-31")?.addingTimeInterval(12 * 3600) ?? Date()
     check(ids(lastOfAugust).contains("closing-month/2026-08"),
           "a month's closing is owed on its last day")
 
     // And still owed shortly after, if it was missed.
     seenIDs = []
-    let earlySeptember: Date = DateKey.date(fromDay: "2026-09-03") ?? Date()
+    let earlySeptember: Date = DateKey.date(fromDay: "2026-09-03")?.addingTimeInterval(12 * 3600) ?? Date()
     let septemberOwed = ids(earlySeptember)
     check(septemberOwed.contains("closing-month/2026-08"),
           "a missed month closing is still owed within the grace window",
@@ -2285,7 +2285,7 @@ func testPromptSchedule() {
 
     // Beyond the grace window it lapses.
     seenIDs = []
-    let lateSeptember: Date = DateKey.date(fromDay: "2026-09-20") ?? Date()
+    let lateSeptember: Date = DateKey.date(fromDay: "2026-09-20")?.addingTimeInterval(12 * 3600) ?? Date()
     check(!ids(lateSeptember).contains("closing-month/2026-08"),
           "a long-missed closing lapses rather than nagging forever")
 
@@ -2297,6 +2297,103 @@ func testPromptSchedule() {
     check(PromptSchedule.due(on: midMonth, settings: off).isEmpty,
           "disabling both settings silences the prompts")
 
+}
+
+func testRitualDay() {
+    section("the rituals' day runs from 4 am to 4 am")
+    let zoneBefore = ProcessInfo.processInfo.environment["TZ"]
+    defer {
+        if let zoneBefore { setenv("TZ", zoneBefore, 1) } else { unsetenv("TZ") }
+        NSTimeZone.resetSystemTimeZone()
+    }
+
+    var settings = VaultSettings()
+    settings.openingEnabled = true
+    settings.reviewEnabled = true
+    settings.reviewMinuteByWeekday = Array(repeating: 21 * 60, count: 7)
+
+    /// The system's own zone, as when you travel.
+    func use(_ zone: String) {
+        setenv("TZ", zone, 1)
+        NSTimeZone.resetSystemTimeZone()
+        check(TimeZone.current.identifier == zone && Calendar.current.timeZone.identifier == zone, "in \(zone)")
+    }
+    func at(_ text: String) -> Date {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .current
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return format.date(from: text)!
+    }
+    /// Only the days' own rituals.
+    func days(_ date: Date, seen: Set<String> = []) -> [String] {
+        PromptSchedule.due(on: date, settings: settings, seenIDs: seen).map(\.id).filter { $0.contains("day/") }
+    }
+    func all(_ date: Date) -> [String] { PromptSchedule.due(on: date, settings: settings).map(\.id) }
+
+    use("Europe/Madrid")
+    check(Calendar.current.component(.hour, from: at("2026-12-29 03:59:59")) == 3, "the test clock follows its time zone")
+    // The 28th was opened that morning; its evening review wasn't done.
+    let opened: Set = ["opening-day/2026-12-28"]
+    let closed = opened.union(["closing-day/2026-12-28"])
+    check(days(at("2026-12-28 23:59:59"), seen: opened) == ["closing-day/2026-12-28"], "just before midnight the day can be closed")
+    check(days(at("2026-12-29 00:00:00"), seen: opened) == ["closing-day/2026-12-28"], "at midnight it's still that day, and it can still be closed")
+    check(days(at("2026-12-29 03:59:59"), seen: opened) == ["closing-day/2026-12-28"], "and until 4 am")
+    check(days(at("2026-12-29 00:00:00"), seen: closed).isEmpty, "closed, nothing appears at midnight")
+    check(days(at("2026-12-29 03:59:59"), seen: closed).isEmpty, "nor just before 4 am")
+    check(days(at("2026-12-29 04:00:00"), seen: closed) == ["opening-day/2026-12-29"], "at 4 am the new day opens")
+    check(days(at("2026-12-29 11:00:00"), seen: closed) == ["opening-day/2026-12-29"], "or whenever you come later")
+    check(days(at("2026-12-29 04:00:00"), seen: opened) == ["opening-day/2026-12-29"], "a missed evening review ends at 4 am")
+    check(days(at("2026-12-29 01:00:00")) == ["closing-day/2026-12-28"], "a day never opened isn't opened at 1 am")
+
+    // New week and new month.
+    let sundayNight = all(at("2026-11-02 01:00:00"))
+    check(sundayNight.contains("closing-" + PageRef.week(at("2026-11-01 12:00:00")).raw), "1 am on Monday can still close the week", "\(sundayNight)")
+    check(!sundayNight.contains { $0.hasPrefix("opening") }, "a week or month doesn't open before 4 am either")
+    check(!all(at("2026-12-31 00:30:00")).contains("closing-month/2026-12"), "the last day's month review doesn't come at midnight")
+    check(all(at("2026-12-31 04:00:00")).contains("closing-month/2026-12"), "it comes at 4 am")
+    let newYear = all(at("2027-01-01 01:00:00"))
+    check(newYear.contains("closing-month/2026-12") && !newYear.contains("opening-month/2027-01"), "the first of January at 1 am is still December")
+
+    // Review hours after midnight.
+    var late = settings
+    late.reviewMinuteByWeekday = [-1, 60, -1, -1, -1, -1, -1]   // Monday, 1 am
+    func lateDays(_ date: Date) -> [String] {
+        PromptSchedule.due(on: date, settings: late).map(\.id).filter { $0.contains("closing-day") }
+    }
+    check(lateDays(at("2026-12-28 01:30:00")).isEmpty && lateDays(at("2026-12-28 22:00:00")).isEmpty
+          && lateDays(at("2026-12-29 00:59:00")).isEmpty, "a 1 am review waits for the night after")
+    check(lateDays(at("2026-12-29 01:00:00")) == ["closing-day/2026-12-28"], "then closes the day that's ending")
+
+    // When it next turns.
+    check(PromptSchedule.nextDayStart(after: at("2026-12-28 23:59:59")) == at("2026-12-29 04:00:00"), "an open app waits for 4 am")
+    check(PromptSchedule.nextDayStart(after: at("2026-12-29 04:00:00")) == at("2026-12-30 04:00:00"), "and then for the next one")
+
+    // The clocks change: 2 am becomes 3 am in March, 3 am becomes 2 am in October.
+    for (before, day, hours) in [("2026-03-28", "2026-03-29", 3.0), ("2026-10-24", "2026-10-25", 5.0)] {
+        let midnight = at(day + " 00:00:00"), four = at(day + " 04:00:00")
+        check(four.timeIntervalSince(midnight) == hours * 3600, "clocks change on \(day)")
+        check(PromptSchedule.nextDayStart(after: midnight) == four, "\(day): it turns at 4 on the clock")
+        check(days(four.addingTimeInterval(-1), seen: ["closing-day/" + before]).isEmpty
+              && days(four).contains("opening-day/" + day), "\(day): not before 4, then at 4")
+        // Every quarter hour of the night, the repeated or missing hour too.
+        let night = stride(from: 0, to: hours * 3600, by: 900).map { midnight.addingTimeInterval($0) }
+        check(night.allSatisfy { days($0) == ["closing-day/" + before] }, "\(day): all night it's still the day before")
+    }
+    // Beirut's clocks change at midnight itself, so that day starts at 1 am.
+    use("Asia/Beirut")
+    check(days(at("2026-03-29 01:00:00")) == ["closing-day/2026-03-28"]
+          && days(at("2026-03-29 04:00:00")) == ["opening-day/2026-03-29"], "a day with no midnight still turns at 4 am")
+
+    // The same moment in two places.
+    use("Europe/Madrid")
+    let moment = at("2026-12-29 04:30:00")
+    check(days(moment, seen: closed) == ["opening-day/2026-12-29"], "4:30 am in Madrid opens the 29th")
+    use("America/New_York")
+    check(days(moment, seen: closed.union(["opening-day/2026-12-29"])).isEmpty, "flown to New York it's the 28th again, and nothing repeats")
+    check(PromptSchedule.nextDayStart(after: moment) == at("2026-12-29 04:00:00"), "the wait follows the new place")
+    use("Asia/Tokyo")
+    check(days(at("2026-12-29 01:00:00"), seen: closed).isEmpty, "landing in Tokyo at 1 am brings nothing until 4")
 }
 
 // ------------------------------------------------------------- note locks
@@ -4273,6 +4370,7 @@ testNoteMoving(testRoot)
 testPerPeriodPlan(testRoot)
 testNoteLocks(testRoot)
 testPromptSchedule()
+testRitualDay()
 testVaultSync(testRoot)
 testConflictMerge(testRoot)
 testWatchTodayPackage(testRoot)

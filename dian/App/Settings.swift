@@ -402,7 +402,7 @@ private struct RitualsSettingsPage: View {
             } header: {
                 Text("opening the day")
             } footer: {
-                Text("the first time you reach the journal each day: what's due today, what's still open this week, what's coming up, and which projects are running.")
+                Text("the first time you reach the journal each day, from 4 am: what's due today, what's still open this week, what's coming up, and which projects are running.")
             }
 
             Section {
@@ -418,7 +418,7 @@ private struct RitualsSettingsPage: View {
             } header: {
                 Text("closing the day")
             } footer: {
-                Text("a prompt to write your reflection, sum the day up in a sentence, and check off habits. you can set a different hour for each day of the week.")
+                Text("a prompt to write your reflection, sum the day up in a sentence, and check off habits. you can set a different hour for each day of the week. a day lasts until 4 am here, so 1 am on monday is monday night.")
             }
 
             Section {
