@@ -33,6 +33,9 @@ extension Navigator {
         case .search, .projects, .areas, .habits: home = .index
         case .futureLog:                          home = .log
         case .overdue, .history:                  home = .today
+        #if os(macOS)
+        case .page(let ref) where ref.kind == .month: home = .log
+        #endif
         default:                                  return nil
         }
         return tab == home ? root : nil
@@ -43,6 +46,16 @@ extension Navigator {
         popToRoot(tab)
         push(route)
     }
+
+    #if os(macOS)
+    /// The calendar is the top of the month's page.
+    var isCalendarOpen: Bool {
+        if case .page = openLibraryRoute { return true }
+        return false
+    }
+
+    func openCalendar() { openLibrary(.page(.month(Date())), in: .log) }
+    #endif
 
     func openSearch() {
         tab = .index
@@ -67,6 +80,13 @@ struct LibrarySidebarSection: View {
                 navigator.openLibrary(.overdue, in: .today)
                 onOpen()
             }
+            #if os(macOS)
+            SidebarRow(title: "calendar", symbol: "calendar.day.timeline.left",
+                       isSelected: navigator.isCalendarOpen) {
+                navigator.openCalendar()
+                onOpen()
+            }
+            #endif
             row("future log", "calendar.badge.clock", .futureLog, in: .log)
             row("projects", "flag", .projects, in: .index)
             row("areas", "square.grid.2x2", .areas, in: .index)
