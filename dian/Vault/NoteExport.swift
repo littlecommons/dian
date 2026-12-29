@@ -1,8 +1,8 @@
 import Foundation
 
-/// Sharing notes as Markdown: one note as its `.md` file, or a folder of
-/// them zipped with its subfolders. Each share is staged in a fresh
-/// temporary folder, so the share sheet never holds the vault's own files.
+/// Sharing notes as Markdown: one note as its `.md` file, several (or a
+/// Notes folder) as one folder with its subfolders. Each share is staged in a
+/// fresh temporary folder, so the share sheet never holds the vault's own files.
 /// The bytes are the note exactly as stored, frontmatter included: the
 /// plain-Markdown-you-can-walk-away-with promise, one note at a time.
 /// Settings' Export a copy still hands over the whole vault.
@@ -24,22 +24,38 @@ extension VaultStore {
         return destination
     }
 
-    /// A Notes folder (the top level when `folder` is empty) as
-    /// `<its name>.zip`: every note under it, in its subfolders. Locked
-    /// notes are left out unless this visit is unlocked, as everywhere else.
+    /// The chosen notes: one is just its file, more are a folder.
+    func shareableNotes(_ paths: [String]) throws -> URL {
+        if paths.count == 1 { return try shareableNoteFile(paths[0]) }
+        flush()
+        let chosen = Set(paths)
+        let members = notes.filter { chosen.contains($0.path) }
+        // Named after the folder they share, if they share one.
+        var common = (members.first?.folder ?? "").split(separator: "/")
+        for note in members {
+            let folder = note.folder.split(separator: "/")
+            common = Array(zip(common, folder).prefix { $0 == $1 }.map(\.0))
+        }
+        return try stage(members, in: common.joined(separator: "/"))
+    }
+
+    /// A Notes folder (the top level when `folder` is empty): every note under
+    /// it, in its subfolders. Locked notes are left out unless this visit is
+    /// unlocked, as everywhere else.
     func shareableNoteFolder(_ folder: String, unlocked: Bool) throws -> URL {
         flush()
-        let prefix = folder.isEmpty ? "" : folder + "/"
-        let members = visibleNotes(notes.filter { note in
+        return try stage(visibleNotes(notes.filter { note in
             folder.isEmpty
                 ? note.ref.relativePath.hasPrefix("notes/")
-                : note.path.hasPrefix(prefix)
-        }, unlocked: unlocked)
-        guard !members.isEmpty else { throw NoteExportError.empty }
+                : note.path.hasPrefix(folder + "/")
+        }, unlocked: unlocked), in: folder)
+    }
 
-        let staging = try Self.freshShareFolder()
+    private func stage(_ members: [NoteDoc], in folder: String) throws -> URL {
+        guard !members.isEmpty else { throw NoteExportError.empty }
+        let prefix = folder.isEmpty ? "" : folder + "/"
         let name = folder.isEmpty ? "notes" : (folder as NSString).lastPathComponent
-        let top = staging.appendingPathComponent(name, isDirectory: true)
+        let top = try Self.freshShareFolder().appendingPathComponent(name, isDirectory: true)
         let fm = FileManager.default
         for note in members {
             let source = root.appendingPathComponent(note.ref.relativePath)
@@ -49,12 +65,14 @@ extension VaultStore {
                                    withIntermediateDirectories: true)
             try fm.copyItem(at: source, to: destination)
         }
-        return try Self.zip(top, into: staging)
+        return top
     }
 
+    /// `<its name>.zip` beside a staged folder, for what can't take a folder.
     /// The system's own zip (what Files uses for "Compress"), no library.
-    private static func zip(_ directory: URL, into staging: URL) throws -> URL {
-        let destination = staging.appendingPathComponent(directory.lastPathComponent + ".zip")
+    nonisolated static func zipped(_ directory: URL) throws -> URL {
+        let destination = directory.deletingLastPathComponent()
+            .appendingPathComponent(directory.lastPathComponent + ".zip")
         var coordinationError: NSError?
         var copyError: Error?
         NSFileCoordinator().coordinate(readingItemAt: directory, options: .forUploading,

@@ -3460,18 +3460,36 @@ func testShareAsMarkdown(_ root: URL) {
         // Names sit uncompressed in a zip's headers.
         String(decoding: (try? Data(contentsOf: url)) ?? Data(), as: UTF8.self)
     }
+    func shared(in folder: URL) -> [String] {
+        let files = FileManager.default.enumerator(atPath: folder.path)?.compactMap { $0 as? String } ?? []
+        return files.filter { $0.hasSuffix(".md") }.sorted()
+    }
     do {
-        let zip = try vault.shareableNoteFolder("writing/stories", unlocked: false)
+        check(try vault.shareableNotes([poem.path]).lastPathComponent == "265.md", "one chosen note is just its file")
+        let near = try vault.shareableNotes([poem.path, deeper.path])
+        check(near.lastPathComponent == "stories" && shared(in: near) == ["265.md", "old/draft.md"],
+              "chosen notes share as a folder, named after the one they're in", "\(near.lastPathComponent) \(shared(in: near))")
+        check(try String(contentsOf: near.appendingPathComponent("265.md"), encoding: .utf8).contains("the news is bad today"),
+              "with their text")
+        let far = try vault.shareableNotes([poem.path, "work/elsewhere"])
+        check(far.lastPathComponent == "notes" && shared(in: far) == ["work/elsewhere.md", "writing/stories/265.md"],
+              "from different folders, they keep them", "\(far.lastPathComponent) \(shared(in: far))")
+        do { _ = try vault.shareableNotes([]); check(false, "nothing chosen refuses to share") }
+        catch { check(true, "nothing chosen refuses to share") }
+    } catch { check(false, "chosen notes share", "\(error)") }
+    do {
+        let folder = try vault.shareableNoteFolder("writing/stories", unlocked: false)
+        check(folder.lastPathComponent == "stories", "a folder shares as a folder", folder.lastPathComponent)
+        check(shared(in: folder) == ["265.md", "old/draft.md"],
+              "its notes go, subfolders kept; the locked one and others stay out", "\(shared(in: folder))")
+        check(shared(in: try vault.shareableNoteFolder("writing/stories", unlocked: true)).contains("diary.md"),
+              "unlocked, the locked note goes too")
+        let zip = try VaultStore.zipped(folder)
         let names = zipNames(zip)
-        check(zip.lastPathComponent == "stories.zip", "a folder shares as <name>.zip", zip.lastPathComponent)
-        check(names.hasPrefix("PK"), "it is a real zip")
+        check(zip.lastPathComponent == "stories.zip" && names.hasPrefix("PK"), "it zips as <name>.zip")
         check(names.contains("stories/265.md") && names.contains("stories/old/draft.md"),
-              "its notes go, subfolders kept")
-        check(!names.contains("diary.md"), "a locked note stays out while the visit is locked")
-        check(!names.contains("elsewhere.md"), "notes outside the folder stay out")
-        let open = zipNames(try vault.shareableNoteFolder("writing/stories", unlocked: true))
-        check(open.contains("stories/diary.md"), "unlocked, the locked note goes too")
-    } catch { check(false, "a folder shares as a zip", "\(error)") }
+              "the zip holds the same folder")
+    } catch { check(false, "a folder shares", "\(error)") }
 
     do {
         _ = try vault.shareableNoteFolder("nothing/here", unlocked: true)

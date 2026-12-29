@@ -137,6 +137,7 @@ struct NoteListPanel: View {
     @State private var noteNameError: String?
     @State private var renamingFolder: String?
     @State private var folderRenameError: String?
+    @State private var sharing: NoteShareRequest?
 
     private var subfolders: [String] {
         guard showsSubfolders, browseScope == .folders,
@@ -283,6 +284,7 @@ struct NoteListPanel: View {
                              isLocked: vault.isLocked(folder: sub))
                 }
                 .buttonStyle(.plain)
+                .noteSharing(shareRequest(forFolder: sub))
                 // Folders aren't part of a selection; they keep their
                 // place so the list doesn't jump.
                 .disabled(selection.isActive)
@@ -301,11 +303,9 @@ struct NoteListPanel: View {
                             moving = .folder(sub)
                         } label: { Label("move to…", systemImage: "folder") }
                         lockToggle(forFolder: sub)
-                        ShareLink(item: MarkdownFolderShare { [vault, unlocked = lock.isUnlocked] in
-                            try vault.shareableNoteFolder(sub, unlocked: unlocked)
-                        }, preview: SharePreview((sub as NSString).lastPathComponent + ".zip")) {
-                            Label("share as markdown", systemImage: "square.and.arrow.up")
-                        }
+                        Button {
+                            sharing = .folder(sub, unlocked: lock.isUnlocked)
+                        } label: { Label("share as markdown", systemImage: "square.and.arrow.up") }
                         Button(role: .destructive) {
                             deleting = .folder(sub)
                         } label: { Label("delete folder", systemImage: "trash") }
@@ -522,6 +522,13 @@ struct NoteListPanel: View {
         }
         .font(Theme.label(.caption))
         .buttonStyle(.plain)
+    }
+
+    /// Only the folder being shared answers, so the sheet points at its row.
+    private func shareRequest(forFolder folder: String) -> Binding<NoteShareRequest?> {
+        Binding {
+            if case .folder(folder, _) = sharing { sharing } else { nil }
+        } set: { sharing = $0 }
     }
 
     private func selectionRow(_ note: NoteDoc) -> some View {
@@ -799,6 +806,7 @@ struct NoteEditorView: View {
     @State private var moving: MoveSheet.Subject?
     @State private var showDeleteConfirmation = false
     @State private var showLinks = false
+    @State private var sharing: NoteShareRequest?
     /// The name as it's being written, apart from the body. It's given to
     /// the note when you leave it, make a new one, move it or background the
     /// app (`commitTitle`), never per keystroke: naming moves the file, and
@@ -830,6 +838,12 @@ struct NoteEditorView: View {
         .dianInlineTitle()
         .toolbar { toolbarContent }
         .keyboardDone()
+        // Under the … menu, where the share sheet should point.
+        .overlay(alignment: .topTrailing) {
+            Color.clear.frame(width: 44, height: 1)
+                .noteSharing($sharing)
+                .allowsHitTesting(false)
+        }
         .sheet(item: $moving) { subject in
             MoveSheet(subject: subject)
         }
@@ -1191,9 +1205,7 @@ struct NoteEditorView: View {
                     Button { vault.flush(); showsPreview = true } label: {
                         Label("reading view", systemImage: "eyeglasses")
                     }
-                    ShareLink(item: MarkdownNoteShare { [vault, path] in
-                        try vault.shareableNoteFile(path)
-                    }, preview: SharePreview(note.title)) {
+                    Button { sharing = .notes([path]) } label: {
                         Label("share as markdown", systemImage: "square.and.arrow.up")
                     }
                     if linkCount(for: note) > 0 {

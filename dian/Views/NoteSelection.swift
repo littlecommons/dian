@@ -46,6 +46,7 @@ private struct NoteSelectionBar: ViewModifier {
     // Held here rather than in the bar, which goes away with the selection.
     @State private var moving: MoveSheet.Subject?
     @State private var confirmTrash = false
+    @State private var sharing: NoteShareRequest?
 
     /// A note locked again since it was chosen (you left the app) drops out:
     /// nothing acts on a note through a shut lock.
@@ -91,13 +92,10 @@ private struct NoteSelectionBar: ViewModifier {
                     moving = .notes(notes)
                 } label: { action("move", symbol: "folder") }
 
-                ShareLink(items: notes.map { note in
-                    MarkdownNoteShare(title: note.title) { [vault, path = note.path] in
-                        try vault.shareableNoteFile(path)
-                    }
-                }, preview: { SharePreview($0.title) }) {
+                Button { sharing = .notes(notes.map(\.path)) } label: {
                     action("share", symbol: "square.and.arrow.up")
                 }
+                .noteSharing($sharing)
 
                 Button {
                     for note in notes { vault.setPinned(!allPinned, note: note) }
