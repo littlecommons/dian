@@ -371,7 +371,7 @@ struct DianApp: App {
         }
         .defaultSize(width: 1120, height: 760)
         .commands {
-            DianMacCommands(navigator: navigator, vault: vault)
+            JournalCommands(navigator: navigator, vault: vault)
         }
 
         Settings {
@@ -390,6 +390,10 @@ struct DianApp: App {
         #else
         WindowGroup {
             appRoot
+        }
+        // An iPad with a keyboard.
+        .commands {
+            JournalCommands(navigator: navigator, vault: vault)
         }
         #endif
     }
@@ -946,6 +950,7 @@ struct JournalTabs: View {
         TabView(selection: tabSelection) {
             NavigationStack(path: $navigator.todayPath) {
                 DayView(isRoot: true)
+                    .readingWidth()
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
             .undoBar(on: .journal)
@@ -962,6 +967,7 @@ struct JournalTabs: View {
 
             NavigationStack(path: $navigator.inboxPath) {
                 QuickCatchTabView()
+                    .readingWidth()
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
             .undoBar(on: .journal)
@@ -970,6 +976,7 @@ struct JournalTabs: View {
 
             NavigationStack(path: $navigator.notesPath) {
                 NotesFolderView(folder: "")
+                    .readingWidth(1000)
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
             .undoBar(on: .journal)
@@ -978,12 +985,14 @@ struct JournalTabs: View {
 
             NavigationStack(path: $navigator.indexPath) {
                 IndexView()
+                    .readingWidth()
                     .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
             }
             .undoBar(on: .journal)
             .tabItem { Label(AppTab.index.label, systemImage: AppTab.index.symbolName) }
             .tag(AppTab.index)
         }
+        .padSidebar()
         .tint(Theme.accent)
         // Entry details and migration for every row in every tab: above the
         // lists, so details stay open when Done moves a row between them.
@@ -1018,23 +1027,23 @@ struct RouteDestination: View {
     var body: some View {
         switch route {
         case .monthlyLog:       MonthlyLogView()
-        case .futureLog:        FutureLogView()
-        case .projects:         LongTasksView()
-        case .quickCatch:       InboxView()
-        case .areas:            AreasView()
+        case .futureLog:        FutureLogView().readingWidth()
+        case .projects:         LongTasksView().readingWidth()
+        case .quickCatch:       InboxView().readingWidth()
+        case .areas:            AreasView().readingWidth()
         case .notes(let path):  NotesFolderView(folder: path)
         case .note(let path):   NoteEditorView(path: path)
-        case .history:          HistoryView()
-        case .habits:           HabitsView()
-        case .recurring:        RecurringListView()
-        case .search:           GlobalSearchView()
+        case .history:          HistoryView().readingWidth()
+        case .habits:           HabitsView().readingWidth()
+        case .recurring:        RecurringListView().readingWidth()
+        case .search:           GlobalSearchView().readingWidth()
         case .writing(let ref, let heading): WritingScreen(ref: ref, heading: heading)
         case .dayCalendar(let ref): DayCalendarScreen(ref: ref)
-        case .overdue:          OverdueScreen()
+        case .overdue:          OverdueScreen().readingWidth()
         case .overdueReview:    OverdueReviewView(origin: .today)
-        case .habitHistory(let id): HabitHistoryView(habitId: id)
+        case .habitHistory(let id): HabitHistoryView(habitId: id).readingWidth()
         case .page(let ref):    PageDestination(ref: ref)
-        case .longTask(let id): LongTaskDetailView(taskId: id)
+        case .longTask(let id): LongTaskDetailView(taskId: id).readingWidth()
         case .area(let slug):   AreaDetailView(slug: slug)
         }
     }
@@ -1047,11 +1056,126 @@ struct PageDestination: View {
         switch ref.kind {
         case .month: MonthPageView(month: ref.anchorDate ?? Date())
         case .week:  WeekPageView(week: ref.anchorDate ?? Date())
-        case .day:   DayView(date: ref.anchorDate ?? Date())
+        case .day:   DayView(date: ref.anchorDate ?? Date()).readingWidth()
         default:     EmptyNote(text: "nothing here.")
         }
     }
 }
+
+// MARK: - iPad
+
+extension View {
+    /// Keeps a page at a comfortable reading width on an iPad, with the whole
+    /// width still scrolling. Pages with their own limit (the calendar, a
+    /// note, writing) don't use it.
+    @ViewBuilder
+    func readingWidth(_ limit: CGFloat = 860) -> some View {
+        #if os(iOS)
+        modifier(ReadingWidth(limit: limit))
+        #else
+        self
+        #endif
+    }
+
+    /// The iPad's tab bar can open into a sidebar holding the library too. The
+    /// tabs stay the same views either way, so turning the iPad or resizing the
+    /// window never loses what's being written. iPhone keeps its bottom bar.
+    @ViewBuilder
+    fileprivate func padSidebar() -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            modifier(PadSidebar())
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct ReadingWidth: ViewModifier {
+    let limit: CGFloat
+    @State private var width: CGFloat = 0
+
+    /// Only on an iPad: a wide iPhone (sideways, or an open Duo) keeps its page.
+    private var margin: CGFloat {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return 0 }
+        return max(0, (width - limit) / 2)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.pageHasMargin, margin > 0)
+            .safeAreaPadding(.horizontal, margin)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+private struct PadSidebar: ViewModifier {
+    @State private var showSettings = false
+    @State private var reach = SidebarReach()
+
+    func body(content: Content) -> some View {
+        content
+            .tabViewStyle(.sidebarAdaptable)
+            .defaultAdaptableTabBarPlacement(.sidebar)
+            .tabViewSidebarHeader {
+                SidebarHeader().padding(.bottom, 8)
+            }
+            .tabViewSidebarFooter {
+                VStack(alignment: .leading, spacing: 18) {
+                    LibrarySidebarSection(onOpen: reach.closeIfCovering)
+                    VStack(alignment: .leading, spacing: 3) {
+                        SidebarRow(title: "settings", symbol: "gearshape", isSelected: false) {
+                            showSettings = true
+                        }
+                        SyncBacklogLine(insets: EdgeInsets(top: 4, leading: 10, bottom: 0, trailing: 8))
+                    }
+                }
+                .padding(.top, 18)
+                .background(SidebarProbe(reach: reach))
+            }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+}
+
+/// Upright, the sidebar slides over the page. The system closes it after one of
+/// its own tabs, not after the library's rows, and SwiftUI has no way to ask.
+@MainActor
+private final class SidebarReach {
+    weak var view: UIView?
+
+    func closeIfCovering() {
+        guard let tabs = Self.tabs(under: view?.window?.rootViewController),
+              let page = tabs.selectedViewController?.view else { return }
+        // Beside the page, it takes room from it; over the page, it doesn't.
+        let room = page.bounds.width - page.safeAreaInsets.left
+        guard room > tabs.view.bounds.width - 100 else { return }
+        UIView.animate(withDuration: 0.25) { tabs.sidebar.isHidden = true }
+    }
+
+    private static func tabs(under controller: UIViewController?) -> UITabBarController? {
+        guard let controller else { return nil }
+        if let tabs = controller as? UITabBarController { return tabs }
+        return controller.children.lazy.compactMap { Self.tabs(under: $0) }.first
+    }
+}
+
+private struct SidebarProbe: UIViewRepresentable {
+    let reach: SidebarReach
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        reach.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { reach.view = view }
+}
+#endif
 
 // MARK: - Small helpers
 

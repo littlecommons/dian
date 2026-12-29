@@ -58,6 +58,7 @@ struct IndexView: View {
             }
         }
         .navigationTitle("index")
+        .dianInlineTitle(false)
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .dianLeading) {

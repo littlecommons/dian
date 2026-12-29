@@ -149,10 +149,15 @@ extension View {
     }
 
     /// Inline navigation title on iOS; a no-op on macOS (which has no such modifier).
-    /// Pass `false` for a tab root that wants the large title.
+    /// Pass `false` for a tab root that wants the large title. It can't follow a
+    /// page in from the edge, so with a reading margin it goes inline too.
     @ViewBuilder func dianInlineTitle(_ inline: Bool = true) -> some View {
         #if os(iOS)
-        self.navigationBarTitleDisplayMode(inline ? .inline : .large)
+        if inline {
+            self.navigationBarTitleDisplayMode(.inline)
+        } else {
+            modifier(LargeTitle())
+        }
         #else
         self
         #endif
@@ -185,3 +190,18 @@ extension View {
         #endif
     }
 }
+
+#if os(iOS)
+extension EnvironmentValues {
+    /// Set by `readingWidth` when the page is narrower than its screen.
+    @Entry var pageHasMargin = false
+}
+
+private struct LargeTitle: ViewModifier {
+    @Environment(\.pageHasMargin) private var pageHasMargin
+
+    func body(content: Content) -> some View {
+        content.navigationBarTitleDisplayMode(pageHasMargin ? .inline : .large)
+    }
+}
+#endif
