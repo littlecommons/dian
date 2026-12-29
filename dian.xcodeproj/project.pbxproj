@@ -483,6 +483,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSAlarmKitUsageDescription = "dian rings an alarm only for an individual task when you explicitly turn that task's alarm on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "dian shows your apple calendar events beside your journal. it adds something to your calendar only when you copy it there yourself.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "dian uses face id to open the notes you've locked.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "dian records voice catches for quick catch and syncs them privately across your devices.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "dian shows your reminders beside your tasks. it adds something to reminders only when you copy it there yourself.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -537,6 +538,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSAlarmKitUsageDescription = "dian rings an alarm only for an individual task when you explicitly turn that task's alarm on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "dian shows your apple calendar events beside your journal. it adds something to your calendar only when you copy it there yourself.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "dian uses face id to open the notes you've locked.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "dian records voice catches for quick catch and syncs them privately across your devices.";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "dian shows your reminders beside your tasks. it adds something to reminders only when you copy it there yourself.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

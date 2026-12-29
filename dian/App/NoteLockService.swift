@@ -39,6 +39,10 @@ final class NoteLockService {
     /// The last thing that went wrong, in words a person can act on.
     var lastError: String?
 
+    /// The system's own Face ID or passcode screen is up. It covers dian, which
+    /// looks like leaving the app but isn't.
+    private(set) var isCheckingIdentity = false
+
     // MARK: Unlocking
 
     /// Try to open the lock. Returns true when the notes are now readable;
@@ -59,8 +63,11 @@ final class NoteLockService {
 
         // Only `.device` lets the system offer the device passcode; the other
         // biometric method falls back to dian's own code instead.
-        switch await evaluateBiometrics(reason: reason,
-                                        allowsDevicePasscode: method == .device) {
+        isCheckingIdentity = true
+        let outcome = await evaluateBiometrics(reason: reason,
+                                               allowsDevicePasscode: method == .device)
+        isCheckingIdentity = false
+        switch outcome {
         case .success:
             open()
             return true
@@ -215,7 +222,7 @@ final class NoteLockService {
                     continuation.resume(returning: .unavailable)
                 default:
                     continuation.resume(
-                        returning: .failed(error?.localizedDescription ?? "that didn't work.")
+                        returning: .failed(error?.localizedDescription.lowercased() ?? "that didn't work.")
                     )
                 }
             }

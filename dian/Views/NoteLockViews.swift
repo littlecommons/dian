@@ -25,7 +25,10 @@ struct NoteLockGate<Content: View>: View {
 
     var body: some View {
         if isLocked && !lock.isUnlocked {
-            LockedPanel(subject: subject)
+            ZStack {
+                Theme.paper.ignoresSafeArea()
+                LockedPanel(subject: subject)
+            }
         } else {
             content
         }
@@ -46,7 +49,7 @@ struct LockedPanel: View {
                 .font(.system(size: 26))
                 .foregroundStyle(Theme.faintInk)
 
-            Text("\(subject) are locked.")
+            Text("\(subject) \(subject == "this note" ? "is" : "are") locked.")
                 .font(.system(.body, design: .serif))
                 .foregroundStyle(Theme.ink)
 

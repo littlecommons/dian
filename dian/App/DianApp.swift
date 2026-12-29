@@ -575,10 +575,13 @@ struct RootView: View {
                 if phase == .journal { checkPrompts() }
             case .inactive, .background:
                 localBackups.deactivate()
+                vault.flush()
+                // Proving it's you isn't leaving: without this, a slow Face ID
+                // check opens Quick Catch over the note it just unlocked.
+                if newPhase == .inactive, noteLock.isCheckingIdentity { break }
                 #if os(iOS)
                 if leftForegroundAt == nil { leftForegroundAt = Date() }
                 #endif
-                vault.flush()
                 // Locked notes are open for one visit. Leaving shuts them —
                 // no timeout to remember, and nothing left open behind you.
                 noteLock.lock()

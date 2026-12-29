@@ -43,6 +43,8 @@
 	<string>dian rings an alarm only for an individual task when you explicitly turn that task's alarm on.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>dian shows your apple calendar events beside your journal. it adds something to your calendar only when you copy it there yourself.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>dian uses face id to open the notes you've locked.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>dian records voice catches for quick catch and syncs them privately across your devices.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
