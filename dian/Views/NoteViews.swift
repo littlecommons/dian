@@ -1159,43 +1159,44 @@ struct NoteEditorView: View {
     /// the menu are all an iPhone's bar holds (owner, 12 December 2026): with
     /// a sixth, iOS folds the last ones into its own overflow, which hid Copy
     /// and put this menu a second tap away. Everything else lives in the menu.
+    /// An upright iPad has its tabs in the same row and room for only four, so
+    /// there the fold sits beside the back button.
+    /// They're labels, not bare images: a narrow iPad window still overflows,
+    /// and the system leaves out of its menu any button that has no name.
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if let note, !vault.isLocked(note: note) || lock.isUnlocked {
-            ToolbarItem(placement: .dianTrailing) {
+            ToolbarItem(placement: .noteFold) {
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { toolsCollapsed.toggle() }
                     Haptics.tap()
                 } label: {
-                    Image(systemName: toolsCollapsed ? "chevron.left.circle" : "chevron.right.circle")
+                    Label(toolsCollapsed ? "show note tools" : "hide note tools",
+                          systemImage: toolsCollapsed ? "chevron.left.circle" : "chevron.right.circle")
                 }
-                .accessibilityLabel(toolsCollapsed ? "show note tools" : "hide note tools")
                 .help(toolsCollapsed ? "show note tools" : "hide note tools")
             }
         }
         if let note, !toolsCollapsed, !vault.isLocked(note: note) || lock.isUnlocked {
             ToolbarItem(placement: .dianTrailing) {
-                Button(action: toggleFind) { Image(systemName: "magnifyingglass") }
-                    .accessibilityLabel("find in note")
+                Button(action: toggleFind) { Label("find in note", systemImage: "magnifyingglass") }
                     .keyboardShortcut("f", modifiers: .command)
             }
             ToolbarItem(placement: .dianTrailing) {
                 Button(action: createSiblingNote) {
-                    Image(systemName: "square.and.pencil")
+                    Label("new note in this folder", systemImage: "square.and.pencil")
                 }
                 .tint(Theme.accent)
-                .accessibilityLabel("new note in this folder")
             }
             ToolbarItem(placement: .dianTrailing) {
                 Button(action: copyNote) {
-                    Image(systemName: justCopied ? "checkmark" : "doc.on.doc")
+                    Label("copy title and text", systemImage: justCopied ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .accessibilityLabel("copy title and text")
                 .help("copy title and text")
             }
 
-            ToolbarItem(placement: .dianTrailing) {
+            ToolbarItem(placement: .noteMenu) {
                 Menu {
                     Button { vault.flush(); showsOutline = true } label: {
                         Label(note.outline.isEmpty ? "outline: no headings yet" : "outline",
@@ -1258,7 +1259,7 @@ struct NoteEditorView: View {
                         showDeleteConfirmation = true
                     } label: { Label("delete", systemImage: "trash") }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Label("more", systemImage: "ellipsis.circle")
                 }
                 .tint(Theme.accent)
             }

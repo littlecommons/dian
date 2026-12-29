@@ -71,6 +71,26 @@ extension ToolbarItemPlacement {
         .primaryAction
         #endif
     }
+
+    /// A note's fold button: beside the back button on an iPad, whose tabs
+    /// leave too little room for it among the other tools.
+    static var noteFold: ToolbarItemPlacement {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad { return .topBarLeading }
+        #endif
+        return .dianTrailing
+    }
+
+    /// A note's … menu. On an iPad the system may never fold it into its own
+    /// overflow button, however narrow the window.
+    static var noteMenu: ToolbarItemPlacement {
+        #if os(iOS)
+        if #available(iOS 27.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            return .topBarPinnedTrailing
+        }
+        #endif
+        return .dianTrailing
+    }
 }
 
 // MARK: - Pasteboard
