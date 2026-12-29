@@ -92,4 +92,6 @@ tools/verify.sh
 The code is under the [MIT license](LICENSE). You can use, change and share it, including in paid apps.
 
 The name "dian", the app icon and the artwork (`dian/AppIcon.icon` and `integrations/raycast/assets`) are not included.
-If you publish your own version, give it another name and icon.
+Neither are the little commons name and bird (`dian/App/LittleCommonsIntro.swift`) or the icons of its other apps
+(`dian/Assets.xcassets/LittleCommons`). If you publish your own version, give it another name and icon, and leave those
+out.

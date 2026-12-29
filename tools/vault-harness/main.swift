@@ -3634,6 +3634,20 @@ func testMacNewNote() {
 
 // ------------------------------------------- settings in seven groups (Phase 6)
 
+func testLittleCommons() {
+    check(LittleCommons.others.map(\.name) == ["demora", "abcdash", "dot remote", "so la"],
+          "the other little commons apps, in order, without dian")
+    check(LittleCommons.others.map(\.url.absoluteString) == [
+            "https://littlecommons.org/demora/", "https://littlecommons.org/abcdash/",
+            "https://littlecommons.org/dot-remote/", "https://littlecommons.org/so-la/"],
+          "each links to its own page, with nothing added")
+    check(LittleCommons.site.absoluteString == "https://littlecommons.org", "the little commons site")
+    check([LittleCommons.contact, LittleCommons.source, LittleCommons.privacy].map(\.absoluteString) == [
+            "mailto:dian@littlecommons.org", "https://github.com/littlecommons/dian",
+            "https://littlecommons.org/dian/privacy"],
+          "contact, source code and privacy policy")
+}
+
 func testSettingsSummary() {
     section("settings: seven groups with one-line summaries (Phase 6 §5.6)")
 
@@ -4263,6 +4277,7 @@ testSyncBacklog()
 testMoveSubjects(testRoot)
 testMacNewNote()
 testSettingsSummary()
+testLittleCommons()
 testWidgetSnapshot(testRoot)
 testWidgetHugePile(testRoot)
 testWidgetChangeHook(testRoot)

@@ -15,6 +15,9 @@ struct MacJournalShell: View {
     @Environment(VaultStore.self) private var vault
     @Environment(Navigator.self) private var navigator
 
+    /// The opening screen can't cover the toolbar, so it lends it its colour.
+    var toolbarColor = Theme.paper
+
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
@@ -64,7 +67,7 @@ struct MacJournalShell: View {
                 .background(Theme.paper)
         }
         .navigationSplitViewStyle(.balanced)
-        .toolbarBackground(Theme.paper, for: .windowToolbar)
+        .toolbarBackground(toolbarColor, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .frame(minWidth: 780, minHeight: 560)
         .tint(Theme.accent)

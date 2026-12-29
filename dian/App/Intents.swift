@@ -35,6 +35,12 @@ final class LaunchRoute {
     var wantsQuickCatch = false
     private(set) var quickCatchDestination: PageRef?
 
+    /// Someone went straight to Quick Catch (the Action Button, a Shortcut,
+    /// the Catch widget or control, Raycast), so the opening screen stays out
+    /// of the way. Every other way in plays it. Never cleared: it only matters
+    /// while dian is launching.
+    private(set) var openedToQuickCatch = false
+
     /// Voice capture is still owned by dian. Raycast can ask for the launch
     /// capture card with its recorder already running, but never writes an
     /// audio file into the app container itself.
@@ -86,6 +92,7 @@ final class LaunchRoute {
     }
 
     func requestQuickCatch(recording: Bool = false, destination: PageRef? = nil) {
+        openedToQuickCatch = true
         if recording { voiceRecordingRequestID = UUID() }
         quickCatchDestination = destination
         wantsQuickCatch = true

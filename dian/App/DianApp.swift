@@ -485,9 +485,11 @@ struct RootView: View {
     /// An intent that opens the app runs *after* the launch, so there's no way
     /// to know at first render whether one is coming. Holding briefly is what
     /// stops an Action Button press from flashing today's page on its way to
-    /// Quick Catch. Blank paper is what the launch screen shows anyway, so the
-    /// wait reads as the app still opening rather than as a stall.
+    /// Quick Catch. The launch screen's own colour is what's there anyway, so
+    /// the wait reads as the app still opening rather than as a stall.
     private let intentGrace: Duration = .milliseconds(300)
+    /// Rituals wait for this: a sheet would rise over the opening screen.
+    @State private var introIsOver = false
 
     enum Phase: Equatable { case deciding, catchScreen, journal }
     enum CatchReturn: Equatable { case freshLaunch, resumeJournal }
@@ -498,8 +500,8 @@ struct RootView: View {
             Theme.paper.ignoresSafeArea()
 
             if phase == .deciding {
-                // Paper, and nothing else — indistinguishable from launching.
-                Color.clear
+                // One colour, and nothing else — indistinguishable from launching.
+                Color("LaunchBackground").ignoresSafeArea()
             }
 
             // Keep the entire journal hierarchy alive under an intent-opened
@@ -535,6 +537,16 @@ struct RootView: View {
             }
         }
         .tint(Theme.accent)
+        .overlay {
+            // Plain until it's known whether this launch is for Quick Catch.
+            // The journal loads and syncs underneath.
+            Color.clear
+                .allowsHitTesting(false)
+                .littleCommonsIntro(isEnabled: phase == .deciding ? nil : !route.openedToQuickCatch) {
+                    introIsOver = true
+                    if phase == .journal { checkPrompts() }
+                }
+        }
         .sheet(isPresented: showingPrompts) {
             PromptFlowView(prompts: promptQueue)
                 // A TestFlight iOS build can run through UIKit-on-Mac even
@@ -655,7 +667,7 @@ struct RootView: View {
     @ViewBuilder
     private var journalSurface: some View {
         #if os(macOS)
-        MacJournalShell()
+        MacJournalShell(toolbarColor: introIsOver ? Theme.paper : Color("LaunchBackground"))
             .undoBar(on: .journal)
             .modifier(RaycastDetailsOpener(isCovered: phase != .journal || !promptQueue.isEmpty))
             .entrySheetHost()
@@ -774,7 +786,8 @@ struct RootView: View {
     /// from leaving Quick Catch, which may need to restore a live screen.
     private func enterFreshJournal() {
         navigator.goToToday()
-        withAnimation(.smooth(duration: 0.4)) { phase = .journal }
+        // No fade: the opening screen covers the change.
+        phase = .journal
         checkPrompts()
     }
 
@@ -878,7 +891,7 @@ struct RootView: View {
         // On launch, let the first CloudKit fetch bring in another device's
         // ritual ledger before deciding what is owed. Offline/error states are
         // settled states and continue from the durable local ledger.
-        guard syncIsReadyForPrompts, promptQueue.isEmpty else { return }
+        guard introIsOver, syncIsReadyForPrompts, promptQueue.isEmpty else { return }
         let now = Date()
         let due = PromptSchedule.due(on: now,
                                      settings: vault.settings,

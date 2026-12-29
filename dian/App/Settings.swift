@@ -36,7 +36,8 @@ struct SettingsView: View {
     @AppStorage("accentChoice") private var accentChoice: String = AccentChoice.crimson.rawValue
 
     #if os(macOS)
-    @State private var macTab: SettingsGroup = .capture
+    /// nil is the "about" tab: it holds no settings, so it isn't a group.
+    @State private var macTab: SettingsGroup? = .capture
     #endif
 
     var body: some View {
@@ -64,8 +65,12 @@ struct SettingsView: View {
                     SettingsGroupPage(group: group)
                 }
                 .tabItem { Label(group.title, systemImage: group.symbol) }
-                .tag(group)
+                .tag(SettingsGroup?.some(group))
             }
+            Form { LittleCommonsSections() }
+                .formStyle(.grouped)
+                .tabItem { Label("about", systemImage: "info.circle") }
+                .tag(SettingsGroup?.none)
         }
         #else
         NavigationStack {
@@ -106,9 +111,12 @@ private struct SettingsGroupList: View {
 
     var body: some View {
         List {
-            ForEach(SettingsGroup.allCases) { group in
-                NavigationLink(value: group) { row(group) }
+            Section {
+                ForEach(SettingsGroup.allCases) { group in
+                    NavigationLink(value: group) { row(group) }
+                }
             }
+            LittleCommonsSections()
         }
         .scrollContentBackground(.hidden)
         .background(Theme.paper)
@@ -177,6 +185,110 @@ private struct SettingsGroupList: View {
                 Text(SettingsSummary.look(accentName: choice.label))
             }
         }
+    }
+}
+
+/// Who makes dian, and what else they make: the end of the iPhone and iPad
+/// list, and the Mac's "about" tab. Laid out like the other little commons apps.
+private struct LittleCommonsSections: View {
+    @ScaledMetric(relativeTo: .headline) private var birdHeight = 16.0
+
+    #if os(macOS)
+    private static let iconSize: CGFloat = 32
+    private static let circleSize: CGFloat = 40
+    #else
+    private static let iconSize: CGFloat = 48
+    private static let circleSize: CGFloat = 60
+    #endif
+
+    var body: some View {
+        Section {
+            ForEach(LittleCommons.others) { appRow($0) }
+            Link(destination: LittleCommons.site) {
+                HStack(spacing: 6) {
+                    Text("little commons website")
+                        .font(.system(.body, design: .serif))
+                    Image(systemName: "arrow.up.right").imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.accent)
+            .accessibilityHint("opens in your browser")
+        } header: {
+            HStack(spacing: 8) {
+                LittleCommonsBird()
+                    .stroke(style: StrokeStyle(lineWidth: birdHeight * LittleCommonsBird.line,
+                                               lineCap: .round, lineJoin: .round))
+                    .frame(width: birdHeight * LittleCommonsBird.aspect, height: birdHeight)
+                    // A logo, so it never flips.
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityHidden(true)
+                Text(LittleCommons.othersTitle)
+            }
+            .textCase(nil)
+        } footer: {
+            HStack(spacing: 20) {
+                iconLink("contact", "envelope", LittleCommons.contact, hint: "writes an email")
+                iconLink("source code", "chevron.left.forwardslash.chevron.right", LittleCommons.source,
+                         hint: "opens in your browser")
+                iconLink("privacy policy", "hand.raised", LittleCommons.privacy, hint: "opens in your browser")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+        }
+    }
+
+    private func appRow(_ app: LittleCommonsApp) -> some View {
+        Link(destination: app.url) {
+            HStack(spacing: 14) {
+                Image(decorative: app.icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: Self.iconSize, height: Self.iconSize)
+                    .clipShape(RoundedRectangle(cornerRadius: app.iconIsRounded ? 0 : Self.iconSize * 0.225,
+                                                style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(app.name)
+                        .font(.system(.body, design: .serif))
+                        .foregroundStyle(Theme.ink)
+                    Text(app.line)
+                        .font(Theme.label(.caption))
+                        .foregroundStyle(Theme.faintInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(app.name), \(app.line)")
+        .accessibilityHint("opens in your browser")
+    }
+
+    /// Only the icon shows. It doesn't grow with the text size, so holding it
+    /// shows it large instead; on the Mac, resting the pointer names it.
+    private func iconLink(_ name: String, _ symbol: String, _ url: URL, hint: String) -> some View {
+        Link(destination: url) {
+            Label(name, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: Self.circleSize * 0.35, weight: .medium))
+                .frame(width: Self.circleSize, height: Self.circleSize)
+                .background(Theme.ink.opacity(0.06), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel(name)
+        .accessibilityHint(hint)
+        #if os(macOS)
+        .help(name)
+        #else
+        .accessibilityShowsLargeContentViewer()
+        #endif
     }
 }
 
