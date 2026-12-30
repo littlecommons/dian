@@ -3759,7 +3759,7 @@ func testLittleCommons() {
           "each links to its own page, with nothing added")
     check(LittleCommons.site.absoluteString == "https://littlecommons.org", "the little commons site")
     check([LittleCommons.contact, LittleCommons.source, LittleCommons.privacy].map(\.absoluteString) == [
-            "mailto:dian@littlecommons.org", "https://github.com/littlecommons/dian",
+            "mailto:hello@littlecommons.org?subject=dian", "https://github.com/littlecommons/dian",
             "https://littlecommons.org/dian/privacy"],
           "contact, source code and privacy policy")
 }

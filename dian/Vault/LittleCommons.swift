@@ -25,7 +25,8 @@ struct LittleCommonsApp: Identifiable, Equatable {
 
 enum LittleCommons {
     static let site = URL(string: "https://littlecommons.org")!
-    static let contact = URL(string: "mailto:dian@littlecommons.org")!
+    /// One address for every app, so the subject says which one it's about.
+    static let contact = URL(string: "mailto:hello@littlecommons.org?subject=dian")!
     static let source = URL(string: "https://github.com/littlecommons/dian")!
     static let privacy = URL(string: "https://littlecommons.org/dian/privacy")!
     static let othersTitle = "also by little commons"
