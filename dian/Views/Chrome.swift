@@ -563,6 +563,84 @@ extension View {
     }
 }
 
+// MARK: - Who makes it
+
+/// The little commons bird, as tall as `height` at the standard text size.
+struct LittleCommonsLogo: View {
+    @ScaledMetric private var height: CGFloat
+
+    init(height: CGFloat, relativeTo style: Font.TextStyle) {
+        _height = ScaledMetric(wrappedValue: height, relativeTo: style)
+    }
+
+    var body: some View {
+        LittleCommonsBird()
+            .stroke(style: StrokeStyle(lineWidth: height * LittleCommonsBird.line,
+                                       lineCap: .round, lineJoin: .round))
+            .frame(width: height * LittleCommonsBird.aspect, height: height)
+            // A logo, so it never flips.
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The quiet signature in the top left corner of today. It isn't a link: the
+/// way back to today sits in the same corner, and a second tap there would
+/// leave the app. The link is in settings.
+struct ByLittleCommons: ToolbarContent {
+    /// The bird alone where the name doesn't fit beside an iPad's tabs: an
+    /// item without room goes into a "…" button that would lead nowhere.
+    var showsName = true
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            // No glass behind it, or it would look like a button.
+            ToolbarItem(placement: .dianLeading) { mark }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .dianLeading) { mark }
+        }
+    }
+
+    private var mark: some View {
+        HStack(spacing: 7) {
+            LittleCommonsLogo(height: showsName ? 13 : 16, relativeTo: .footnote)
+            if showsName {
+                Text("by little commons")
+                    .font(.system(.footnote, design: .serif))
+            }
+        }
+        .fixedSize()
+        .padding(.leading, Self.inset)
+        .foregroundStyle(Theme.faintInk)
+        // The bar doesn't grow with the text, so this stops growing too.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("by little commons")
+    }
+
+    /// The bars of an iPad and a Mac start nearer the edge than the page does.
+    private static var inset: CGFloat {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad ? 8 : 0
+        #else
+        8
+        #endif
+    }
+
+    /// Whether the bar of a page this wide has room for the name.
+    static func nameFits(_ width: CGFloat, isCompact: Bool) -> Bool {
+        #if os(iOS)
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return true }
+        // Narrow windows have their tabs below, so only the window buttons
+        // and the tools share the bar.
+        return width >= (isCompact ? 430 : 1000)
+        #else
+        return true
+        #endif
+    }
+}
+
 // MARK: - The way back after a day jump
 
 extension EnvironmentValues {

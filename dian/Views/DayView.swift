@@ -26,6 +26,9 @@ struct DayView: View {
     @State private var waitingRequest: WaitingSheetRequest?
     /// iPhone: Settings as a sheet, the same one Index's gear presents.
     @State private var showSettings = false
+    /// Whether the name fits beside the bird, top left.
+    @State private var signatureHasRoom = true
+    @Environment(\.horizontalSizeClass) private var widthClass
     /// The one day whose Open tasks were hidden; any other day shows them.
     @AppStorage("openTasksHiddenOnDay") private var openTasksHiddenOnDay = ""
 
@@ -96,6 +99,10 @@ struct DayView: View {
                 .id(ref.raw)
             }
         }
+        .onGeometryChange(for: Bool.self) { [widthClass] page in
+            ByLittleCommons.nameFits(page.size.width + page.safeAreaInsets.leading + page.safeAreaInsets.trailing,
+                                     isCompact: widthClass == .compact)
+        } action: { signatureHasRoom = $0 }
         .thumbAdd(ref)
         .navigationTitle(isRoot ? "" : ref.shortTitle)
         .dianInlineTitle()
@@ -170,6 +177,10 @@ struct DayView: View {
                 }
                 .tint(Theme.accent)
             }
+        }
+        // The corner belongs to those two; the signature only fills it when free.
+        if isRoot, isToday, navigator.dayJump.pending == nil {
+            ByLittleCommons(showsName: signatureHasRoom)
         }
         ToolbarItem(placement: .dianTrailing) {
             // The week and month are the heading's breadcrumb chips, always

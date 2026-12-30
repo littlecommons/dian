@@ -191,8 +191,6 @@ private struct SettingsGroupList: View {
 /// Who makes dian, and what else they make: the end of the iPhone and iPad
 /// list, and the Mac's "about" tab. Laid out like the other little commons apps.
 private struct LittleCommonsSections: View {
-    @ScaledMetric(relativeTo: .headline) private var birdHeight = 16.0
-
     #if os(macOS)
     private static let iconSize: CGFloat = 32
     private static let circleSize: CGFloat = 40
@@ -219,13 +217,7 @@ private struct LittleCommonsSections: View {
             .accessibilityHint("opens in your browser")
         } header: {
             HStack(spacing: 8) {
-                LittleCommonsBird()
-                    .stroke(style: StrokeStyle(lineWidth: birdHeight * LittleCommonsBird.line,
-                                               lineCap: .round, lineJoin: .round))
-                    .frame(width: birdHeight * LittleCommonsBird.aspect, height: birdHeight)
-                    // A logo, so it never flips.
-                    .environment(\.layoutDirection, .leftToRight)
-                    .accessibilityHidden(true)
+                LittleCommonsLogo(height: 16, relativeTo: .headline)
                 Text(LittleCommons.othersTitle)
             }
             .textCase(nil)
