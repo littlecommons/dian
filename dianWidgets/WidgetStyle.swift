@@ -81,12 +81,3 @@ extension View {
         }
     }
 }
-
-/// Row limits shrink at large text sizes; `+ n more` absorbs the rest.
-enum WidgetRowBudget {
-    static func rows(_ base: Int, for size: DynamicTypeSize) -> Int {
-        if size >= .accessibility3 { return max(1, base - 2) }
-        if size >= .accessibility1 { return max(1, base - 1) }
-        return base
-    }
-}

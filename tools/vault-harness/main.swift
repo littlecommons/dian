@@ -3945,15 +3945,15 @@ func testWidgetSnapshot(_ base: URL) {
     check(saturday.overdueCount == 6 + 3,
           "widgets: tomorrow's count already includes today's unfinished tasks",
           "\(saturday.overdueCount)")
-    check(friday.overdueSample.map(\.id) == ["od-wed-a", "od-wed-b", "od-mon"],
-          "widgets: the overdue sample is the three most recently missed, in Today's order",
+    check(friday.overdueSample.map(\.id) == ["od-wed-a", "od-wed-b", "od-mon", "od-week", "od-area", "od-month"],
+          "widgets: the overdue sample is the most recently missed, in Today's order",
           "\(friday.overdueSample.map(\.id))")
     let sampleDues = friday.overdueSample.compactMap { vault.entry(id: $0.id)?.due }
-    check(sampleDues == vault.overdueEntries(asOf: today).prefix(3).compactMap(\.due),
+    check(sampleDues == vault.overdueEntries(asOf: today).compactMap(\.due),
           "widgets: the sample follows overdueEntries' most-recent-first order")
-    check(friday.overdueSample.map(\.page) == ["wed 18", "wed 18", "mon 16"],
+    check(friday.overdueSample.map(\.page) == ["wed 18", "wed 18", "mon 16", "w46", "sun 1", "oct"],
           "widgets: sample rows carry their page", "\(friday.overdueSample.map(\.page))")
-    check(friday.overdueNotShown == 3, "widgets: \"and 3 more\" is exact")
+    check(friday.overdueNotShown == 0, "widgets: a short pile is all in the sample")
     check(VaultStore.widgetPageLabel(.week(widgetDate("2026-11-11")), today: today) == "w46"
           && VaultStore.widgetPageLabel(.month(widgetDate("2026-10-10")), today: today) == "oct"
           && VaultStore.widgetPageLabel(.month(widgetDate("2025-10-10")), today: today) == "oct 2025",
@@ -4096,8 +4096,8 @@ func testWidgetHugePile(_ base: URL) {
     }
     let snapshot = vault.widgetSnapshot(asOf: widgetDate("2026-11-20", 10), horizonDays: 2)
     check(snapshot.days.first?.overdueCount == 1_400, "widgets: 1 400 overdue is 1 400")
-    check(snapshot.days.first?.overdueSample.count == 3 && snapshot.days.first?.overdueNotShown == 1_397,
-          "widgets: three titles and exactly how many more")
+    check(snapshot.days.first?.overdueSample.count == 8 && snapshot.days.first?.overdueNotShown == 1_392,
+          "widgets: eight titles and exactly how many more")
 }
 
 func testWidgetChangeHook(_ base: URL) {
@@ -4171,6 +4171,52 @@ func testWidgetCopy() {
     let huge = WidgetDay(day: "2026-11-20", overdueCount: 1_400, overdueSample: [], items: [],
                          openTasks: [], leftCount: 0)
     check(huge.lockLine(at: ten).hasPrefix("1400 overdue"), "widgets: the Lock Screen count isn't capped")
+
+    // Overdue tasks fill what today leaves.
+    var piled = day
+    piled.overdueSample = (1...8).map { WidgetOverdueItem(id: "o\($0)", title: "late \($0)", page: "w46") }
+    check(piled.overdueFilling(limit: 3, used: 1).map(\.id) == ["o1", "o2"],
+          "widgets: overdue fills the lines today leaves")
+    check(piled.overdueFilling(limit: 3, used: 3).isEmpty && piled.overdueFilling(limit: 3, used: 5).isEmpty,
+          "widgets: a full day leaves no line for overdue")
+    check(piled.overdueFilling(limit: 4, used: 0).count == 3,
+          "widgets: \"nothing left today\" keeps its own line above overdue")
+    check(piled.spokenSummary(dateLabel: "friday 20 november", at: ten,
+                              overdue: piled.overdueFilling(limit: 3, used: 1))
+          .hasPrefix("dian, friday 20 november. 12 overdue: late 1, late 2, and 10 more. 4 left today: "),
+          "widgets: VoiceOver reads the overdue titles that show")
+
+    // The medium's events: today's by time, then the next seven days'.
+    func eventDay(_ key: String, _ items: [WidgetItem]) -> WidgetDay {
+        WidgetDay(day: key, overdueCount: 0, overdueSample: [], items: items, openTasks: [], leftCount: items.count)
+    }
+    let week = WidgetSnapshot(generatedAt: ten, horizonStart: "2026-11-20", horizonEnd: "2026-12-03", accent: "",
+                              days: [eventDay("2026-11-20", [item("late", .event, 1_200), item("task", .task),
+                                                             item("over", .event, 540, 30), item("early", .event, 870)]),
+                                     eventDay("2026-11-21", [item("tomorrow's task", .task)]),
+                                     eventDay("2026-11-22", [item("sun", .event, 600), item("sun all day", .event)]),
+                                     eventDay("2026-11-27", [item("seventh", .event, 600)]),
+                                     eventDay("2026-11-28", [item("eighth", .event, 600)])])
+    let coming = week.comingEvents(at: ten)
+    check(coming.map(\.day) == ["2026-11-20", "2026-11-22", "2026-11-27"],
+          "widgets: events reach seven days ahead and no further", "\(coming.map(\.day))")
+    check(coming.map(\.label) == [nil, "sun 22", "fri 27"], "widgets: later days carry their name, today doesn't")
+    check(coming.first?.events.map(\.id) == ["early", "late"],
+          "widgets: today's events are by time, without tasks or ended ones")
+    check(week.comingEvents(at: widgetDate("2026-11-21", 9)).map(\.day) == ["2026-11-22", "2026-11-27", "2026-11-28"],
+          "widgets: tomorrow the window moves on by itself")
+    check(week.comingEvents(at: widgetDate("2026-11-29", 9)).isEmpty,
+          "widgets: with no event in the next seven days, tasks take the full width")
+    check(WidgetEventLine.lines(coming, limit: 4).map(\.id)
+          == ["2026-11-20-early", "2026-11-20-late", "day-sun 22", "2026-11-22-sun"],
+          "widgets: later events use the lines today's leave", "\(WidgetEventLine.lines(coming, limit: 4).map(\.id))")
+    check(WidgetEventLine.lines(coming, limit: 3).map(\.id) == ["2026-11-20-early", "2026-11-20-late"],
+          "widgets: a day's name never shows without an event")
+    let packed = WidgetEventDay(day: "2026-11-20", label: nil,
+                                events: (1...6).map { item("e\($0)", .event, 600 + $0) })
+    check(WidgetEventLine.lines([packed] + coming.dropFirst(), limit: 4).last == .more(3),
+          "widgets: today's events that don't fit are counted")
+    check(WidgetEventLine.lines([], limit: 4).isEmpty, "widgets: no events, no column")
 
     let snapshot = WidgetSnapshot(generatedAt: ten, horizonStart: "2026-11-20", horizonEnd: "2026-11-20",
                                   accent: "plum", days: [day])

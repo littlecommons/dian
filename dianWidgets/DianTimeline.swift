@@ -15,6 +15,22 @@ import WidgetKit
 struct DianEntry: TimelineEntry {
     let date: Date
     let display: WidgetDisplay
+    /// Today's remaining events and the next seven days', for the medium.
+    let events: [WidgetEventDay]
+
+    var dayKey: String { WidgetDayKey.string(from: date) }
+
+    init(date: Date, display: WidgetDisplay, events: [WidgetEventDay] = []) {
+        self.date = date
+        self.display = display
+        self.events = events
+    }
+
+    /// Everything a widget shows at a moment, from the app's file.
+    init(date: Date, snapshot: WidgetSnapshot?) {
+        self.init(date: date, display: WidgetDisplay.resolve(snapshot: snapshot, at: date),
+                  events: snapshot?.comingEvents(at: date) ?? [])
+    }
 }
 
 struct DianTimelineProvider: TimelineProvider {
@@ -27,7 +43,7 @@ struct DianTimelineProvider: TimelineProvider {
         let now = Date()
         // The gallery shows the real journal when there is one, and the honest
         // "open dian once" otherwise: never invented tasks or counts.
-        completion(DianEntry(date: now, display: WidgetDisplay.resolve(snapshot: Self.readSnapshot(), at: now)))
+        completion(DianEntry(date: now, snapshot: Self.readSnapshot()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DianEntry>) -> Void) {
@@ -41,7 +57,7 @@ struct DianTimelineProvider: TimelineProvider {
             return
         }
         let dates = snapshot.timelineDates(from: now)
-        let entries = dates.map { DianEntry(date: $0, display: WidgetDisplay.resolve(snapshot: snapshot, at: $0)) }
+        let entries = dates.map { DianEntry(date: $0, snapshot: snapshot) }
         // At the last entry, read the same file again and keep going until
         // the horizon runs out; past it every entry is the stale state.
         let refresh = dates.last.map { max($0, now.addingTimeInterval(60)) }

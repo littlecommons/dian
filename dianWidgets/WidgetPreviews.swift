@@ -37,10 +37,9 @@ enum WidgetSamples {
                                        title: longTitles ? long : titles[index % titles.count]))
             }
         }
-        let sample = (0..<min(3, overdue)).map {
-            WidgetOverdueItem(id: "od-\($0)", title: longTitles ? long : ["Send the invoice",
-                              "Book the car service", "Reply to Ana"][$0],
-                              page: ["Wed 18", "w46", "Mon 16"][$0])
+        let sample = (0..<min(WidgetSnapshot.overdueSampleLimit, overdue)).map {
+            WidgetOverdueItem(id: "od-\($0)", title: longTitles ? long : titles[(5 + $0) % titles.count],
+                              page: ["wed 18", "w46", "mon 16"][$0 % 3])
         }
         let open = (0..<openTasks).map {
             WidgetOpenTask(id: "open-\($0)", title: longTitles ? long : "Tax return", due: "due Sun 22")
@@ -51,10 +50,22 @@ enum WidgetSamples {
 
     static let placeholderDay = day(overdue: 12, items: 5)
 
-    static func entry(_ day: WidgetDay, hour: Int = 10, accent: String = "crimson") -> DianEntry {
+    static func entry(_ day: WidgetDay, hour: Int = 10, accent: String = "crimson",
+                      later: [WidgetEventDay] = []) -> DianEntry {
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
-        return DianEntry(date: date, display: .current(day: day, accent: accent))
+        let snapshot = WidgetSnapshot(generatedAt: date, horizonStart: day.day, horizonEnd: day.day,
+                                      accent: accent, days: [day])
+        return DianEntry(date: date, display: .current(day: day, accent: accent),
+                         events: snapshot.comingEvents(at: date) + later)
     }
+
+    /// Events on the days after today, for the medium's right column.
+    static let laterEvents = [
+        WidgetEventDay(day: "later-1", label: "sat 21", events: [
+            WidgetItem(id: "market", kind: .event, title: "Farmers' market", startMinute: 10 * 60)]),
+        WidgetEventDay(day: "later-2", label: "tue 24", events: [
+            WidgetItem(id: "dinner", kind: .event, title: "Dinner with Ana", startMinute: 20 * 60)]),
+    ]
 
     static let stale = DianEntry(date: Date(),
                                  display: .stale(lastKnown: day(overdue: 12, items: 0),
@@ -77,6 +88,9 @@ enum WidgetSamples {
     TodayWidget()
 } timeline: {
     WidgetSamples.entry(WidgetSamples.day(overdue: 12, items: 6), hour: 14)
+    WidgetSamples.entry(WidgetSamples.day(overdue: 12, items: 3), hour: 14, later: WidgetSamples.laterEvents)
+    WidgetSamples.entry(WidgetSamples.day(overdue: 12, items: 4), hour: 20)
+    WidgetSamples.entry(WidgetSamples.day(overdue: 12, items: 0))
     WidgetSamples.entry(WidgetSamples.day(overdue: 1, items: 2), accent: "forest")
     WidgetSamples.entry(WidgetSamples.day(overdue: 0, items: 0))
     WidgetSamples.entry(WidgetSamples.day(overdue: 1_400, items: 30, longTitles: true))

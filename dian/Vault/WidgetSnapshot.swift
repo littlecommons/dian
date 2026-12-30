@@ -22,7 +22,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     static let currentSchema = 1
     /// The Watch's horizon: two weeks of midnights without the app running.
     static let defaultHorizonDays = 14
-    static let overdueSampleLimit = 3
+    /// As many overdue titles as the large widget can show on a quiet day.
+    static let overdueSampleLimit = 8
+    /// The medium widget's events: today and this many days after it.
+    static let eventDaysAhead = 7
     static let openTaskLimit = 2
     /// `<group>/Widgets/today.json`
     static let folderName = "Widgets"
@@ -64,6 +67,26 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     func isStale(at date: Date, calendar: Calendar = .current) -> Bool {
         let key = WidgetDayKey.string(from: date, calendar: calendar)
         return key < horizonStart || key > horizonEnd || day(for: date, calendar: calendar) == nil
+    }
+
+    /// The events still to come, by time: today's first, then the next seven
+    /// days'. Days without any are left out, and so are events that have ended.
+    func comingEvents(at date: Date, calendar: Calendar = .current) -> [WidgetEventDay] {
+        (0...Self.eventDaysAhead).compactMap { offset in
+            guard let moment = calendar.date(byAdding: .day, value: offset, to: date),
+                  let day = day(for: moment, calendar: calendar)
+            else { return nil }
+            let events = (offset == 0 ? day.remaining(at: date, calendar: calendar) : day.items)
+                .filter { $0.kind == .event }
+                .enumerated()
+                .sorted { ($0.element.startMinute ?? 24 * 60, $0.offset)
+                    < ($1.element.startMinute ?? 24 * 60, $1.offset) }
+                .map(\.element)
+            guard !events.isEmpty else { return nil }
+            return WidgetEventDay(day: day.day,
+                                  label: offset == 0 ? nil : WidgetDayKey.weekdayDay.string(from: moment),
+                                  events: events)
+        }
     }
 
     /// The last day it knows about: what a stale widget shows the counts of.
@@ -167,6 +190,50 @@ struct WidgetDay: Codable, Equatable, Sendable, Identifiable {
 
     /// How many more overdue tasks the sample leaves out ("and 9 more").
     var overdueNotShown: Int { max(0, overdueCount - overdueSample.count) }
+}
+
+/// One day's events in the medium widget's right column.
+struct WidgetEventDay: Equatable, Sendable {
+    var day: String
+    /// "wed 30"; nil for today, whose date is already the widget's title.
+    var label: String?
+    var events: [WidgetItem]
+}
+
+/// One line of that column.
+enum WidgetEventLine: Equatable, Sendable, Identifiable {
+    case day(String)
+    case event(WidgetItem, day: String)
+    /// How many of today's events didn't fit.
+    case more(Int)
+
+    var id: String {
+        switch self {
+        case .day(let label): return "day-\(label)"
+        case .event(let item, let day): return "\(day)-\(item.id)"
+        case .more: return "more"
+        }
+    }
+
+    /// Today's events come first, and `+ n more` counts any that don't fit.
+    /// Later days only use the lines that are left: they're a look ahead, so
+    /// what doesn't fit isn't counted, and a day never shows without an event.
+    static func lines(_ days: [WidgetEventDay], limit: Int) -> [WidgetEventLine] {
+        var lines: [WidgetEventLine] = []
+        for day in days {
+            guard let label = day.label else {
+                let fit = WidgetDay.fit(day.events, limit: limit)
+                lines += fit.shown.map { .event($0, day: day.day) }
+                if fit.more > 0 { lines.append(.more(fit.more)) }
+                continue
+            }
+            let free = limit - lines.count - 1
+            guard free > 0 else { break }
+            lines.append(.day(label))
+            lines += day.events.prefix(free).map { .event($0, day: day.day) }
+        }
+        return lines
+    }
 }
 
 struct WidgetItem: Codable, Equatable, Sendable, Identifiable {
@@ -297,6 +364,13 @@ extension WidgetDay {
         return (shown, items.count - shown.count)
     }
 
+    /// The overdue tasks that fit under today's rows. Today always comes
+    /// first: `used` is how many of the `limit` lines it already takes (one
+    /// at least, since an empty day says so).
+    func overdueFilling(limit: Int, used: Int) -> [WidgetOverdueItem] {
+        Array(overdueSample.prefix(max(0, limit - max(1, used))))
+    }
+
     /// The Lock Screen line: "12 overdue · 4 left". Both are real counts.
     func lockLine(at date: Date, calendar: Calendar = .current) -> String {
         "\(overdueCount) overdue · \(remaining(at: date, calendar: calendar).count) left"
@@ -315,9 +389,16 @@ extension WidgetDay {
 
     /// VoiceOver for Today: "dian, Friday 20 November. 12 overdue. 4 left
     /// today: Dentist at 14:30, Call the bank, Pay rent, and 1 more."
-    func spokenSummary(dateLabel: String, at date: Date, calendar: Calendar = .current) -> String {
+    /// The overdue titles on the widget are read right after their count.
+    func spokenSummary(dateLabel: String, at date: Date, overdue: [WidgetOverdueItem] = [],
+                       calendar: Calendar = .current) -> String {
         let left = remaining(at: date, calendar: calendar)
-        var text = "dian, \(dateLabel). \(overdueCount) overdue. "
+        var text = "dian, \(dateLabel). \(overdueCount) overdue"
+        if !overdue.isEmpty {
+            text += ": " + overdue.map(\.title).joined(separator: ", ")
+            if overdueCount > overdue.count { text += ", and \(overdueCount - overdue.count) more" }
+        }
+        text += ". "
         guard !left.isEmpty else { return text + "nothing left today." }
         let named = left.prefix(3).map { item -> String in
             guard item.kind == .event, let time = item.timeLabel else { return item.title }
