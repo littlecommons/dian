@@ -33,6 +33,7 @@ enum LittleCommons {
     static let others = [
         LittleCommonsApp(name: "demora", line: "makes changes to your screen-time rules wait", page: "demora",
                          iconIsRounded: true),
+        LittleCommonsApp(name: "roce", line: "a racing game where the walls make you faster", page: "roce"),
         LittleCommonsApp(name: "abcdash", line: "how fast can you type the alphabet?", page: "abcdash"),
         LittleCommonsApp(name: "dot remote", line: "your coffee scale on one calm screen", page: "dot-remote"),
         LittleCommonsApp(name: "so la", line: "learn to read sheet music", page: "so-la")

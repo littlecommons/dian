@@ -3750,10 +3750,11 @@ func testMacNewNote() {
 // ------------------------------------------- settings in seven groups (Phase 6)
 
 func testLittleCommons() {
-    check(LittleCommons.others.map(\.name) == ["demora", "abcdash", "dot remote", "so la"],
+    check(LittleCommons.others.map(\.name) == ["demora", "roce", "abcdash", "dot remote", "so la"],
           "the other little commons apps, in order, without dian")
     check(LittleCommons.others.map(\.url.absoluteString) == [
-            "https://littlecommons.org/demora/", "https://littlecommons.org/abcdash/",
+            "https://littlecommons.org/demora/", "https://littlecommons.org/roce/",
+            "https://littlecommons.org/abcdash/",
             "https://littlecommons.org/dot-remote/", "https://littlecommons.org/so-la/"],
           "each links to its own page, with nothing added")
     check(LittleCommons.site.absoluteString == "https://littlecommons.org", "the little commons site")
