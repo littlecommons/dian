@@ -38,6 +38,7 @@ enum LittleCommons {
         LittleCommonsApp(name: "ladera", line: "a coffee guide to follow while you pour", page: "ladera"),
         LittleCommonsApp(name: "abcdash", line: "how fast can you type the alphabet?", page: "abcdash"),
         LittleCommonsApp(name: "dot remote", line: "your coffee scale on one calm screen", page: "dot-remote"),
-        LittleCommonsApp(name: "so la", line: "learn to read sheet music", page: "so-la")
+        LittleCommonsApp(name: "so la", line: "learn to read sheet music", page: "so-la"),
+        LittleCommonsApp(name: "pinza", line: "keeps track of your clothes and what needs a wash", page: "pinza")
     ]
 }
