@@ -642,6 +642,7 @@ struct QuickCatchView: View {
                                    onEditingChanged: onEditingChanged)
                         .padding(20)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
         .keyboardDone()
@@ -751,6 +752,7 @@ struct QuickCatchTabView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 40)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle("quick catch")
         .dianInlineTitle(false)

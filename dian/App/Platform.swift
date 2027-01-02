@@ -120,6 +120,96 @@ enum Keyboard {
     }
 }
 
+#if os(iOS)
+/// Fills in the "done" above the keyboard where the system leaves it out.
+///
+/// When code focuses a field, SwiftUI can leave the keyboard's bar empty: the
+/// quick catch tab gets that every time it opens, while the same field tapped
+/// by hand gets its button. So a bar that stays empty is swapped for one that
+/// looks the same. It sits in the system's own place: it moves with the
+/// keyboard, and the page makes room for it.
+@MainActor
+final class KeyboardDoneBar: NSObject {
+    static let shared = KeyboardDoneBar()
+
+    private static let height: CGFloat = 48
+    private var isWatching = false
+    private weak var field: UIResponder?
+
+    func startWatching() {
+        guard !isWatching else { return }
+        isWatching = true
+        let center = NotificationCenter.default
+        for name in [UITextField.textDidBeginEditingNotification, UITextView.textDidBeginEditingNotification] {
+            center.addObserver(self, selector: #selector(editingBegan), name: name, object: nil)
+        }
+        center.addObserver(self, selector: #selector(keyboardWillShow),
+                           name: UIResponder.keyboardWillShowNotification, object: nil)
+    }
+
+    @objc private func editingBegan(_ notification: Notification) {
+        field = notification.object as? UIResponder
+    }
+
+    /// Not when editing begins: a bar that is going to get its button can
+    /// still be empty then. By now it has it, or never will.
+    @objc private func keyboardWillShow() {
+        guard let field, isEmpty(field.inputAccessoryView) else { return }
+        DispatchQueue.main.async { [weak self, weak field] in
+            guard let self, let field, field.isFirstResponder, self.isEmpty(field.inputAccessoryView) else { return }
+            if let field = field as? UITextView {
+                field.inputAccessoryView = self.makeBar()
+            } else if let field = field as? UITextField {
+                field.inputAccessoryView = self.makeBar()
+            }
+            field.reloadInputViews()
+        }
+    }
+
+    /// No bar at all is a field that never asked for one.
+    private func isEmpty(_ bar: UIView?) -> Bool {
+        bar?.subviews.isEmpty ?? false
+    }
+
+    private func makeBar() -> UIView {
+        var look: UIButton.Configuration
+        if #available(iOS 26.0, *) { look = .glass() } else { look = .gray() }
+        look.cornerStyle = .capsule
+        look.baseForegroundColor = UIColor(Theme.accent)
+        var title = AttributedString("done")
+        // The bar's height is fixed, so the largest text sizes stop here.
+        let size = min(UIFont.preferredFont(forTextStyle: .body).pointSize, 23)
+        title.font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        look.attributedTitle = title
+        look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
+
+        let button = UIButton(configuration: look, primaryAction: UIAction { _ in
+            Haptics.tap()
+            Keyboard.dismiss()
+        })
+        button.translatesAutoresizingMaskIntoConstraints = false
+
+        let bar = OpenBar(frame: CGRect(x: 0, y: 0, width: 0, height: Self.height))
+        bar.autoresizingMask = .flexibleWidth
+        bar.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.trailingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            button.topAnchor.constraint(equalTo: bar.topAnchor),
+            button.heightAnchor.constraint(equalToConstant: Self.height),
+        ])
+        return bar
+    }
+
+    /// Only the button takes touches; the page shows, and works, beside it.
+    private final class OpenBar: UIView {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            let hit = super.hitTest(point, with: event)
+            return hit === self ? nil : hit
+        }
+    }
+}
+#endif
+
 // MARK: - View helpers with platform-specific behaviour
 
 extension View {
@@ -143,6 +233,7 @@ extension View {
                 .tint(Theme.accent)
             }
         }
+        .onAppear { KeyboardDoneBar.shared.startWatching() }
         #else
         self
         #endif
